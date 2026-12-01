@@ -8,7 +8,7 @@ export interface Activity {
 const FIELD: Record<string, string> = {
   clientName: 'Mijoz ismi', clientPhone: 'Telefon', latitude: 'Lokatsiya (kenglik)', longitude: 'Lokatsiya (uzunlik)',
   landmark: 'Orientir', pickupPlannedAt: 'Olib ketish vaqti', fullName: 'Ism', role: 'Rol', isActive: 'Faol',
-  name: 'Nomi', phone: 'Telefon', defaultPrice: 'Standart narx', unit: "O'lchov birligi",
+  expenseType: 'Turi', amount: 'Summa', expenseDate: 'Sana', name: 'Nomi', phone: 'Telefon', defaultPrice: 'Standart narx', unit: "O'lchov birligi",
 };
 const formatPhoneLine = (p: string) => `Telefon: ${p}`;
 const show = (v: unknown) => (v === true ? 'ha' : v === false ? "yo'q" : v === '' || v == null ? '—' : String(v));
@@ -16,7 +16,7 @@ const changes = (c: Record<string, { from: unknown; to: unknown }> | undefined) 
   Object.entries(c ?? {}).map(([k, v]) => `${FIELD[k] ?? k}: ${show(v.from)} → ${show(v.to)}`);
 
 export const ENTITY_LABEL: Record<string, string> = {
-  order: 'Zakaz', client: 'Mijoz', user: 'Foydalanuvchi', role: 'Rol', service: 'Xizmat', expense_type: 'Xarajat turi', expense: 'Xarajat', branding: 'Loyiha',
+  order: 'Zakaz', client: 'Mijoz', user: 'Foydalanuvchi', role: 'Rol', service: 'Xizmat', expense_type: 'Xarajat turi', expense: 'Xarajat', branding: 'Loyiha', export: 'Eksport',
 };
 
 /** Human text (Uzbek) for one audit entry: a headline plus detail lines. */
@@ -60,6 +60,9 @@ export function describe(a: Activity): { title: string; lines: string[] } {
     case 'service.created': case 'expense_type.created': return { title: `${ENTITY_LABEL[a.entity]} qo'shildi: ${d.name}`, lines: d.defaultPrice != null ? [`Narx: ${fmtMoney(d.defaultPrice)}/${d.unit}`] : [] };
     case 'service.updated': case 'expense_type.updated': return { title: `${ENTITY_LABEL[a.entity]} o'zgartirildi: ${d.name}`, lines: changes(d.changes) };
     case 'expense.created': return { title: `Xarajat: ${d.type}`, lines: [`Summa: ${fmtMoney(d.amount)}`, `Sana: ${d.date}`] };
+    case 'expense.updated': return { title: "Xarajat o'zgartirildi", lines: changes(d.changes) };
+    case 'expense.deleted': return { title: `Xarajat o'chirildi: ${d.type}`, lines: [`Summa: ${fmtMoney(d.amount)}`, `Sana: ${d.date}`, `Kiritgan: ${d.creator}`] };
+    case 'export.downloaded': return { title: `Excelga yuklab olindi: ${({ orders: 'zakazlar', expenses: 'xarajatlar', clients: 'mijozlar', debtors: 'qarzdorlar' } as Record<string, string>)[d.kind] ?? d.kind}`, lines: [`${d.rows} ta qator`, ...(d.from || d.to ? [`${d.from || '…'} – ${d.to || '…'}`] : [])] };
     case 'branding.updated': return { title: "Loyiha sozlamalari o'zgartirildi", lines: [`O'zgargan: ${(d.fields as string[]).join(', ')}`] };
     default: return { title: a.action, lines: [] };
   }

@@ -5,6 +5,8 @@ import { api, fmtMoney } from '../api';
 import { useAuth } from '../auth';
 import type { Order, Page } from '../types';
 import { Empty, Loading, Pager, SaygakBadge, StatusBadge } from '../components/ui';
+import ExportButton from '../components/ExportButton';
+import { useOverdue } from '../overdue';
 import { formatPhone } from '../format';
 import { CommentBadge, useCommentCounts } from '../components/Comments';
 import CreateOrderModal from './CreateOrderModal';
@@ -18,7 +20,19 @@ const TABS = {
   completed: { title: 'Tugallangan sotuvlar', hint: 'Yetkazib berilgan zakazlar' },
   cancelled: { title: 'Bekor qilinganlar', hint: 'Bekor qilingan zakazlar' },
 } as const;
-type Tab = keyof typeof TABS;
+// Lists that cut across the stages; they have their own routes and are not part of /sales/:tab.
+const CROSS = {
+  all: { title: 'Barcha zakazlar', hint: 'Istalgan statusdagi zakazni qidirish' },
+  overdue: { title: "Kechikkan zakazlar", hint: "Muddati o'tgan yoki bir bosqichda 48 soatdan ko'p turib qolgan" },
+} as const;
+type Tab = keyof typeof TABS | keyof typeof CROSS;
+
+const REASON = { pickup: 'Olib ketish kechikdi', delivery: 'Yetkazish kechikdi', stuck: 'Turib qolgan' } as const;
+const OverdueNote = ({ o }: { o: Order }) =>
+  o.overdue ? <div className="mt-1 text-xs font-medium text-red-600">{REASON[o.overdue.reason]}: {o.overdue.since.slice(0, 16)} dan</div> : null;
+
+export const AllOrders = () => <OrderList tab="all" />;
+export const OverdueOrders = () => <OrderList tab="overdue" />;
 
 export default function Orders() {
   const { tab } = useParams();
@@ -28,6 +42,8 @@ export default function Orders() {
 
 function OrderList({ tab }: { tab: Tab }) {
   const { can } = useAuth();
+  const { refresh: refreshOverdue } = useOverdue();
+  const [loadErr, setLoadErr] = useState('');
   const [rows, setRows] = useState<Order[]>([]);
   const [meta, setMeta] = useState({ page: 1, limit: 20, total: 0 });
   const [page, setPage] = useState(1);
@@ -40,16 +56,17 @@ function OrderList({ tab }: { tab: Tab }) {
   useEffect(() => { const t = setTimeout(() => { setQ(search); setPage(1); }, 300); return () => clearTimeout(t); }, [search]);
 
   const load = useCallback(() => {
-    setLoading(true);
+    setLoading(true); setLoadErr('');
     api<Page<Order>>(`/orders/${tab}?page=${page}&limit=20&search=${encodeURIComponent(q)}`)
       .then((r) => { setRows(r.data); setMeta(r.meta); })
+      .catch((x) => setLoadErr((x as Error).message))
       .finally(() => setLoading(false));
   }, [tab, page, q]);
   useEffect(load, [load]);
 
   const counts = useCommentCounts('order', rows.map((o) => o.docNum), selected);
   const canCreate = tab === 'received' && can('orders.create');
-  const t = TABS[tab];
+  const t = { ...TABS, ...CROSS }[tab];
 
   return (
     <div className="max-w-6xl">
@@ -58,7 +75,10 @@ function OrderList({ tab }: { tab: Tab }) {
           <h1 className="text-2xl font-bold">{t.title}</h1>
           <p className="text-sm text-gray-500">{t.hint}</p>
         </div>
-        {canCreate && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={18} /> Zakaz qo'shish</button>}
+        <div className="flex flex-wrap gap-2">
+          {tab === 'all' && <ExportButton kind="orders" />}
+          {canCreate && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={18} /> Zakaz qo'shish</button>}
+        </div>
       </div>
 
       <div className="card overflow-hidden">
@@ -68,6 +88,7 @@ function OrderList({ tab }: { tab: Tab }) {
             <input className="input !pl-10" placeholder="Ism, telefon yoki DocNum…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
+        {loadErr && <p role="alert" className="px-4 pt-4 text-sm text-red-600">{loadErr}</p>}
         {loading && rows.length === 0 ? <Loading /> : rows.length === 0 ? <Empty text="Zakazlar topilmadi" /> : (<>
           {/* Phones: one compact card per order */}
           <ul className="divide-y divide-gray-100 lg:hidden">
@@ -86,6 +107,7 @@ function OrderList({ tab }: { tab: Tab }) {
                   {o.kind !== 'partner' ? <span className="shrink-0 tabular-nums">{o.pickupTime.slice(0, 16)}</span> : <span />}
                   <span className="min-w-0 truncate">{o.lines.map((l) => l.serviceName).join(', ')}</span>
                 </div>
+                <OverdueNote o={o} />
                 {tab === 'completed' && (
                   <div className="mt-2 flex items-center justify-between text-sm">
                     <span className="text-gray-500">Jami <b className="text-gray-900">{fmtMoney(o.docTotal)}</b></span>
@@ -117,7 +139,7 @@ function OrderList({ tab }: { tab: Tab }) {
                       <td data-label="Jami" className="td text-right font-medium">{fmtMoney(o.docTotal)}</td>
                       <td data-label="Qarz" className={`td text-right ${o.debt > 0 ? 'font-medium text-red-600' : 'text-gray-400'}`}>{o.debt > 0 ? fmtMoney(o.debt) : '—'}</td>
                     </>}
-                    <td data-label="Status" className="td"><StatusBadge s={o.status} partner={o.kind === 'partner'} /></td>
+                    <td data-label="Status" className="td"><StatusBadge s={o.status} partner={o.kind === 'partner'} /><OverdueNote o={o} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -128,7 +150,7 @@ function OrderList({ tab }: { tab: Tab }) {
       </div>
 
       {creating && <CreateOrderModal onClose={() => setCreating(false)} onSaved={() => { setCreating(false); setPage(1); load(); }} />}
-      {selected && <OrderModal docNum={selected} onClose={() => setSelected(null)} onChanged={load} />}
+      {selected && <OrderModal docNum={selected} onClose={() => setSelected(null)} onChanged={() => { load(); refreshOverdue(); }} />}
     </div>
   );
 }

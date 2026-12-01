@@ -8,6 +8,7 @@ import { PhoneInput } from '../components/fields';
 import LocationPicker, { type LatLng } from '../components/LocationPicker';
 import { formatPhone } from '../format';
 import { CommentBadge, default as Comments, useCommentCounts } from '../components/Comments';
+import ExportButton from '../components/ExportButton';
 import OrderModal from './OrderModal';
 import ClientPartnerPanel from './ClientPartnerPanel';
 
@@ -39,7 +40,10 @@ export default function Clients() {
           <h1 className="text-2xl font-bold">Mijozlar</h1>
           <p className="text-sm text-gray-500">Yangi mijoz zakaz yaratilganda ham avtomatik saqlanadi</p>
         </div>
-        {can('clients.manage') && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={18} /> Mijoz qo'shish</button>}
+        <div className="flex flex-wrap gap-2">
+          <ExportButton kind="clients" />
+          {can('clients.manage') && <button className="btn-primary" onClick={() => setCreating(true)}><Plus size={18} /> Mijoz qo'shish</button>}
+        </div>
       </div>
       <div className="card overflow-hidden">
         <div className="border-b border-gray-100 p-4">

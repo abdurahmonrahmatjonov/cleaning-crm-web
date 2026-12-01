@@ -24,6 +24,10 @@
   --color-gray-900: #10272b;
 }
 
+/* Chart series: validated for contrast and color blindness on each surface, so they don't follow the accent */
+.viz { --viz-1: #2a78d6; --viz-2: #eb6834; --viz-3: #4a3aa7; }
+html.dark .viz { --viz-1: #3987e5; --viz-2: #d95926; --viz-3: #9085e9; }
+
 body {
   @apply bg-gray-100 text-gray-800 antialiased;
   font-family: var(--font-sans);

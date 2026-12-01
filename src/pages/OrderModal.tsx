@@ -3,6 +3,9 @@ import { api, fmtMoney, todayStr } from '../api';
 import { useAuth } from '../auth';
 import type { Order, Payment } from '../types';
 import { ErrorBox, Field, Loading, Modal, SaygakBadge, StatusBadge, Tabs } from '../components/ui';
+import { useBranding } from '../branding';
+import { printReceipt } from '../receipt';
+import { Printer } from 'lucide-react';
 import { NumberInput, PhoneInput } from '../components/fields';
 import { formatNumber, formatPhone } from '../format';
 import OrderHistory from '../components/History';
@@ -16,6 +19,7 @@ export default function OrderModal({ docNum, onClose, onChanged }: {
   docNum: number; onClose: () => void; onChanged: () => void;
 }) {
   const { can } = useAuth();
+  const brand = useBranding();
   const [version, setVersion] = useState(0);
   const [order, setOrder] = useState<Order | null>(null);
   const [mode, setMode] = useState<'view' | 'edit' | 'cancel'>('view');
@@ -61,6 +65,7 @@ export default function OrderModal({ docNum, onClose, onChanged }: {
           {order.washedBy && <div>Yuvdi: {order.washedBy}</div>}
           {order.packedBy && <div>Upakovka qildi: {order.packedBy}</div>}
           {order.kind !== 'partner' && order.deliveredBy && <div>Yetkazdi: {order.deliveredBy}</div>}
+          {order.status !== 'Bekor qilindi' && <button type="button" className="btn-ghost mt-2 !h-9 !px-3" onClick={() => printReceipt(order, brand)}><Printer size={15} /> Chek</button>}
         </div>
       </div>
 

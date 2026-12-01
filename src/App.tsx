@@ -7,6 +7,8 @@ import { Loading } from './components/ui';
 
 const PartnerApp = lazy(() => import('./pages/partner/PartnerApp'));
 const Orders = lazy(() => import('./pages/Orders'));
+const OverdueOrders = lazy(() => import('./pages/Orders').then((m) => ({ default: m.OverdueOrders })));
+const AllOrders = lazy(() => import('./pages/Orders').then((m) => ({ default: m.AllOrders })));
 const Expenses = lazy(() => import('./pages/Expenses'));
 const Clients = lazy(() => import('./pages/Clients'));
 const Debtors = lazy(() => import('./pages/Debtors'));
@@ -27,6 +29,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         {can('orders.view') && <Route path="/sales/:tab" element={<Orders />} />}
+        {can('orders.view') && <Route path="/overdue" element={<OverdueOrders />} />}
+        {can('orders.view') && <Route path="/all-orders" element={<AllOrders />} />}
         {can('clients.view') && <Route path="/clients" element={<Clients />} />}
         <Route path="/chat" element={<Chat />} />
         <Route path="/settings" element={<SettingsPage />} />

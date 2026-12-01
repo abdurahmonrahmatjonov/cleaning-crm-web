@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BarChart3, BookOpen, History, MessageCircle, CheckCircle2, ChevronDown, ClipboardList, Droplets, LogOut, Menu, PackageCheck, Receipt, Settings, ShieldCheck, SlidersHorizontal, Truck, UserCog, Users as UsersIcon, Wallet, X, XCircle } from 'lucide-react';
+import { AlarmClock, BarChart3, Search, BookOpen, History, MessageCircle, CheckCircle2, ChevronDown, ClipboardList, Droplets, LogOut, Menu, PackageCheck, Receipt, Settings, ShieldCheck, SlidersHorizontal, Truck, UserCog, Users as UsersIcon, Wallet, X, XCircle } from 'lucide-react';
 import { useAuth } from '../auth';
 import { useAppearance } from '../appearance';
 import { BrandMark, useBranding } from '../branding';
 import { ChatProvider, UnreadDot, useChatUnread } from '../chat';
+import { OverdueProvider, useOverdue } from '../overdue';
 import { CallProvider } from '../calls';
 import ThemeToggle from './ThemeToggle';
 import { Loading } from './ui';
@@ -138,11 +139,28 @@ function ChatLink({ className = '' }: { className?: string }) {
   );
 }
 
+function OverdueLink() {
+  const { can } = useAuth();
+  const { count } = useOverdue();
+  if (!can('orders.view')) return null;
+  const cls = ({ isActive }: { isActive: boolean }) => `relative grid h-9 w-9 place-items-center rounded-lg transition active:scale-90 ${isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'}`;
+  return (
+    <>
+      <NavLink to="/all-orders" title="Barcha zakazlardan qidirish" aria-label="Barcha zakazlardan qidirish" className={cls}><Search size={18} /></NavLink>
+      <NavLink to="/overdue" title="Kechikkan zakazlar" aria-label={`Kechikkan zakazlar: ${count}`} className={cls}>
+        <AlarmClock size={18} />
+        <UnreadDot n={count} className="absolute -right-0.5 -top-0.5 ring-2 ring-white" />
+      </NavLink>
+    </>
+  );
+}
+
 function UserBox({ compact }: { compact?: boolean }) {
   const { user, logout } = useAuth();
   const initials = user!.fullName.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div className="ml-auto flex items-center gap-1">
+      <OverdueLink />
       <ChatLink />
       <ThemeToggle />
       <NavLink to="/settings" title="Sozlamalar" aria-label="Sozlamalar" className={({ isActive }) => `grid h-9 w-9 place-items-center rounded-lg transition active:scale-90 ${isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'}`}>
@@ -188,13 +206,24 @@ function ChatSideLink() {
   return <NavLink to="/chat" className={sideLink}><MessageCircle size={17} />Chat<UnreadDot n={unread.total} className="ml-auto" /></NavLink>;
 }
 
+function OverdueSideLinks() {
+  const { count } = useOverdue();
+  return (
+    <>
+      <NavLink to="/all-orders" className={sideLink}><Search size={17} />Barcha zakazlar</NavLink>
+      <NavLink to="/overdue" className={sideLink}><AlarmClock size={17} />Kechikkan<UnreadDot n={count} className="ml-auto" /></NavLink>
+    </>
+  );
+}
+
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout, can, isAdmin } = useAuth();
   return (
     <>
       <nav className="flex flex-col gap-0.5" onClick={onNavigate}>
         {can('orders.view') && <><Group>Sotuvlar</Group>
-        {stages.map((s) => <NavLink key={s.to} to={s.to} className={sideLink}><s.icon size={17} className="shrink-0" />{s.full}</NavLink>)}</>}
+        {stages.map((s) => <NavLink key={s.to} to={s.to} className={sideLink}><s.icon size={17} className="shrink-0" />{s.full}</NavLink>)}
+        <OverdueSideLinks /></>}
         {(can('clients.view') || can('debtors.view')) && <Group>Mijozlar</Group>}
         {can('clients.view') && <NavLink to="/clients" className={sideLink}><UsersIcon size={17} />Mijozlar</NavLink>}
         {can('debtors.view') && <NavLink to="/debtors" className={sideLink}><Wallet size={17} />Qarzdorlar</NavLink>}
@@ -263,11 +292,11 @@ function Dock({ onMore }: { onMore: () => void }) {
 const titles: [string, string][] = [
   ['/sales/received', 'Olingan zakazlar'], ['/sales/picked-up', 'Olib ketildi'], ['/sales/washed', "Yuvib bo'lingan"], ['/sales/packed', 'Upakovka qilingan'], ['/sales/completed', 'Tugallangan sotuvlar'],
   ['/sales/cancelled', 'Bekor qilinganlar'], ['/clients', 'Mijozlar'], ['/debtors', 'Qarzdorlar'], ['/expenses', 'Xarajatlar'],
-  ['/summary', 'Hisobot'], ['/chat', 'Chat'], ['/users', 'Foydalanuvchilar'], ['/dictionaries', 'Xizmatlar va turlar'], ['/roles', 'Rollar va huquqlar'], ['/activity', 'Faoliyat jurnali'], ['/settings', 'Sozlamalar'],
+  ['/overdue', 'Kechikkan zakazlar'], ['/all-orders', 'Barcha zakazlar'], ['/summary', 'Hisobot'], ['/chat', 'Chat'], ['/users', 'Foydalanuvchilar'], ['/dictionaries', 'Xizmatlar va turlar'], ['/roles', 'Rollar va huquqlar'], ['/activity', 'Faoliyat jurnali'], ['/settings', 'Sozlamalar'],
 ];
 
 export default function Layout() {
-  return <ChatProvider><CallProvider><LayoutInner /></CallProvider></ChatProvider>;
+  return <ChatProvider><CallProvider><OverdueProvider><LayoutInner /></OverdueProvider></CallProvider></ChatProvider>;
 }
 
 function LayoutInner() {
@@ -291,6 +320,7 @@ function LayoutInner() {
         <div className="flex h-14 items-center gap-1 px-2">
           <button onClick={() => setOpen(true)} aria-label="Menyu" className="grid h-10 w-10 place-items-center rounded-lg text-gray-700 hover:bg-gray-100 active:scale-90"><Menu size={22} /></button>
           <NavLink to="/sales/received" className="flex-1"><Logo /></NavLink>
+          <OverdueLink />
           <ChatLink />
           <ThemeToggle />
         </div>

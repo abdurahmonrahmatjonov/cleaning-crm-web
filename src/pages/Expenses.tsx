@@ -1,9 +1,10 @@
 import { NumberInput, Select } from '../components/fields';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, fmtMoney, todayStr } from '../api';
 import type { Expense, Named, Page } from '../types';
 import { Empty, ErrorBox, Field, Modal, Pager } from '../components/ui';
+import ExportButton from '../components/ExportButton';
 import Comments, { CommentBadge, useCommentCounts } from '../components/Comments';
 
 const creatorName = (c: Expense['creator']) => (typeof c === 'string' ? c : c?.name);
@@ -18,6 +19,9 @@ export default function Expenses() {
   const [to, setTo] = useState('');
   const [typeF, setTypeF] = useState('');
   const [commenting, setCommenting] = useState<Expense | null>(null);
+  const [editing, setEditing] = useState<Expense | null>(null);
+  const [delErr, setDelErr] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [bump, setBump] = useState(0);
   const counts = useCommentCounts('expense', rows.map((e) => e.id), bump);
 
@@ -26,6 +30,17 @@ export default function Expenses() {
   }, [page, from, to, typeF]);
   useEffect(load, [load]);
   useEffect(() => { api<{ data: Named[] }>('/expense-types').then((r) => setTypes(r.data)); }, []);
+
+  const remove = async (e: Expense) => {
+    if (!window.confirm(`${e.expenseType}, ${fmtMoney(e.amount)}: o'chirilsinmi?`)) return;
+    setDeleting(true); setDelErr('');
+    try {
+      await api(`/expenses/${e.id}`, { method: 'DELETE' });
+      setCommenting(null);
+      // the last row of a page is gone: step back instead of showing an empty page
+      if (rows.length === 1 && page > 1) setPage(page - 1); else load();
+    } catch (x) { setDelErr((x as Error).message); } finally { setDeleting(false); }
+  };
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -42,6 +57,7 @@ export default function Expenses() {
         <Field label="Turi">
           <Select className="min-w-48" value={typeF} onChange={(v) => { setTypeF(v); setPage(1); }} options={[{ value: '', label: 'Hammasi' }, ...types.map((t) => ({ value: String(t.id), label: t.name }))]} />
         </Field>
+        <ExportButton kind="expenses" from={from} to={to} />
       </div>
       <div className="card overflow-hidden">
         {rows.length === 0 ? <Empty text="Hali xarajatlar yo'q" /> : (
@@ -52,7 +68,7 @@ export default function Expenses() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {rows.map((e) => (
-                  <tr key={e.id} onClick={() => setCommenting(e)} className="cursor-pointer hover:bg-gray-50/60">
+                  <tr key={e.id} onClick={() => { setDelErr(''); setCommenting(e); }} className="cursor-pointer hover:bg-gray-50/60">
                     <td data-label="Sana" className="td text-gray-500">{e.expenseDate}</td>
                     <td data-label="Turi" className="td"><span className="text-gray-700">{e.expenseType}</span><CommentBadge n={counts[e.id]} /></td>
                     <td data-label="Summa" className="td text-right font-semibold">{fmtMoney(e.amount)}</td>
@@ -68,18 +84,26 @@ export default function Expenses() {
       {commenting && (
         <Modal title={`${commenting.expenseType} · ${fmtMoney(commenting.amount)}`} onClose={() => setCommenting(null)}>
           <div className="text-sm text-gray-500">{commenting.expenseDate} · {creatorName(commenting.creator)}</div>
+          <div className="my-3 flex gap-2">
+            <button className="btn-ghost" onClick={() => { setEditing(commenting); setCommenting(null); }}><Pencil size={16} /> Tahrirlash</button>
+            <button className="btn-ghost !text-red-600" disabled={deleting} onClick={() => remove(commenting)}><Trash2 size={16} /> {deleting ? "O'chirilmoqda…" : "O'chirish"}</button>
+          </div>
+          <ErrorBox msg={delErr} />
           <Comments entity="expense" entityId={commenting.id} onChange={() => setBump((b) => b + 1)} />
         </Modal>
       )}
+      {editing && <ExpenseModal expense={editing} types={types} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
       {open && <ExpenseModal types={types} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); setPage(1); load(); }} />}
     </div>
   );
 }
 
-function ExpenseModal({ types, onClose, onSaved }: { types: Named[]; onClose: () => void; onSaved: () => void }) {
-  const [typeId, setTypeId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(todayStr());
+function ExpenseModal({ expense, types, onClose, onSaved }: { expense?: Expense; types: Named[]; onClose: () => void; onSaved: () => void }) {
+  const [typeId, setTypeId] = useState(expense ? String(expense.expenseTypeId) : '');
+  const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
+  const [date, setDate] = useState(expense?.expenseDate ?? todayStr());
+  // an expense may keep a type that has since been switched off
+  const options = expense && !types.some((t) => t.id === expense.expenseTypeId) ? [...types, { id: expense.expenseTypeId, name: expense.expenseType }] : types;
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -87,19 +111,19 @@ function ExpenseModal({ types, onClose, onSaved }: { types: Named[]; onClose: ()
     e.preventDefault();
     setBusy(true); setErr('');
     try {
-      await api('/expenses', { method: 'POST', body: { expenseTypeId: +typeId, amount: +amount, expenseDate: date } });
+      await api(expense ? `/expenses/${expense.id}` : '/expenses', { method: expense ? 'PATCH' : 'POST', body: { expenseTypeId: +typeId, amount: +amount, expenseDate: date } });
       onSaved();
     } catch (x) { setErr((x as Error).message); setBusy(false); }
   };
 
   return (
-    <Modal title="Yangi xarajat" onClose={onClose}>
+    <Modal title={expense ? 'Xarajatni tahrirlash' : 'Yangi xarajat'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <ErrorBox msg={err} />
         <Field label="Xarajat turi">
-          <Select required value={typeId} onChange={setTypeId} options={types.map((t) => ({ value: String(t.id), label: t.name }))} />
+          <Select required value={typeId} onChange={setTypeId} options={options.map((t) => ({ value: String(t.id), label: t.name }))} />
         </Field>
-        <Field label="Summa (so'm)"><NumberInput min={1} value={amount} onChange={setAmount} required /></Field>
+        <Field label="Summa (so'm)"><NumberInput decimal min={0.01} value={amount} onChange={setAmount} required /></Field>
         <Field label="Sana"><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></Field>
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Saqlanmoqda…' : 'Saqlash'}</button>
       </form>

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Check, ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import { useAuth } from '../auth';
 import { BrandMark, DEFAULT_LOGIN_SUBTITLE, DEFAULT_LOGIN_TITLE, useBranding } from '../branding';
+import { PasswordForm, TelegramPanel } from './SettingsAccount';
 import { ErrorBox } from '../components/ui';
 import { ACCENTS, FONTS, resetAppearance, setAppearance, useAppearance, type Nav, type Radius } from '../appearance';
 import { toggleTheme, useTheme } from '../theme';
@@ -199,6 +200,8 @@ export default function SettingsPage() {
         <button className="btn-ghost" onClick={resetAppearance}><RotateCcw size={16} /> Asl holatiga qaytarish</button>
       </div>
 
+      <Section title="Parolni o'zgartirish"><PasswordForm /></Section>
+      {isAdmin && <Section title="Telegram xabarnomalari" hint="Yangi, yetkazilgan va bekor qilingan zakazlar haqida xabar"><TelegramPanel /></Section>}
       {isAdmin && <BrandingSection />}
       {isAdmin && <LoginBannerSection />}
 

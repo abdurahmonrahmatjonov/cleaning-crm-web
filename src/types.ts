@@ -23,6 +23,8 @@ export interface Order {
   createdAt: string; orderTakenAt: string; deliveryTime: string; pickedUpAt: string; washedAt: string; packedAt: string;
   deliveredDate: string; deliveredAt: string; waybillNumber: string;
   pickedUpBy: string; washedBy: string; packedBy: string; deliveredBy: string; cancelReason: string; cancelledAt: string; lines: Line[];
+  /** Only in the overdue list. */
+  overdue?: { reason: 'pickup' | 'delivery' | 'stuck'; since: string };
 }
 export interface Named { id: number; name: string }
 export interface Expense {
@@ -38,7 +40,13 @@ export interface ClientDetail extends Client {
   addresses: Address[];
   orders: { docNum: number; kind: 'regular' | 'partner'; status: string; docTotal: number; paid: number; createdAt: string; deliveredDate: string }[];
 }
-export interface Debtor { clientId: number; name: string; phone: string; ordersCount: number; debt: number }
+export interface DailyPoint { date: string; orders: number; sales: number; collected: number; expenses: number }
+export interface StaffRow {
+  userId: number; fullName: string; roleName: string;
+  created: number; pickedUp: number; washed: number; packed: number; delivered: number;
+  washedSqm: number; packedSqm: number; deliveredSqm: number;
+}
+export interface Debtor { oldestDebtDate?: string; clientId: number; name: string; phone: string; ordersCount: number; debt: number }
 export interface Payment { amount: number; discount?: number; paidDate: string; [k: string]: unknown }
 export interface ManagedUser { id: number; username: string; fullName: string; role: Role; isActive: boolean; createdAt: string }
 export interface DictItem { id: number; name: string; isActive: boolean; defaultPrice?: number; unit?: Unit }
